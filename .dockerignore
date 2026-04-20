@@ -1,0 +1,17 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.git
+.gitignore
+README.md
+.env
+.venv
+env/
+venv/
+.DS_Store
+*_bak.py
+*_bak.js
+*_bak.css
+*_bak.html
+*.tar

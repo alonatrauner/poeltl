@@ -1,0 +1,5 @@
+SECRET_KEY = 'dummy'
+INSTALLED_APPS = []
+EMOJI_IMG_TAG = ''
+DEBUG = False
+

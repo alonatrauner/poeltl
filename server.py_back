@@ -1,0 +1,88 @@
+import os
+
+from datetime import datetime # for daily game
+import hashlib
+import uuid
+import json
+
+from flask import Flask, url_for, render_template, redirect
+from flask_restful import Api
+
+from api import SearchForPlayer, GenerateRandomPlayerInfo, GenerateRandomTeamInfo, SearchForTeam
+from game import Game
+from players import players_full_dict, player_list, player_id_dict
+
+
+
+app = Flask(__name__)
+api = Api(app)
+
+api.add_resource(SearchForPlayer, "/player/<int:player_id>")
+api.add_resource(SearchForTeam, "/team/<int:team_id>")
+api.add_resource(GenerateRandomPlayerInfo, "/info")
+api.add_resource(GenerateRandomTeamInfo, "/team")
+
+game = Game()
+
+
+@app.route('/')
+def render_main_page():
+   #player_name_to_id = {name: player_id_dict.get(name, -1) for name in player_list}
+   return render_template("mainpage.html",
+                      data=game.guesses,
+                      input_enabled=game.input_enabled,
+                      guess_num=game.get_guess_num(),
+                      player_list=player_list)
+
+@app.route('/guess/<int:player_id>', methods=["POST"])
+def render_main_page_guess(player_id: int):
+    game.guess(player_id)
+    return redirect(url_for('render_main_page'))
+
+@app.context_processor
+def override_url_for():
+    return dict(url_for=dated_url_for)
+
+
+def dated_url_for(endpoint, **values):
+    if endpoint == 'static':
+        filename = values.get('filename', None)
+        if filename:
+            file_path = os.path.join(app.root_path,
+                                     endpoint, filename)
+            values['q'] = int(os.stat(file_path).st_mtime)
+    return url_for(endpoint, **values)
+
+# Add this route to your server.py file
+
+@app.route('/static/players.js')
+def serve_players_js():
+    """Dynamically generate players.js from the backend data"""
+    # Get player names and IDs from your players_full_dict
+    player_js_content = "// Auto-generated player data\n"
+    player_js_content += "const playerData = {\n"
+
+    # Assuming players_full_dict structure has player names
+    # Adjust these field names based on your actual data structure
+    for player_id, player_info in players_full_dict.items():
+        # You might need to adjust how you get the player name
+        # It could be player_info['name'], player_info['player_name'], etc.
+        player_name = player_info.get('name', '')  # Adjust this line based on actual structure
+        if player_name:
+            player_js_content += f'    "{player_name}": "{player_id}",\n'
+
+    player_js_content = player_js_content.rstrip(',\n') + '\n'
+    player_js_content += "};\n\n"
+    player_js_content += "const completions = Object.keys(playerData);\n"
+    player_js_content += "window.playerData = playerData;\n"
+    player_js_content += "window.completions = completions;\n"
+    player_js_content += 'console.log("Players.js loaded with", completions.length, "players");\n'
+
+    response = make_response(player_js_content)
+    response.headers['Content-Type'] = 'application/javascript'
+    return response
+
+if __name__ == '__main__':
+    #override_url_for('static', filename='mainpage.css')
+
+    app.run()
